@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дозвіл камери</title>
+<style>
+  body { font-family: system-ui; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+  video, canvas, img { width: 100%; border-radius: 8px; background: #111; }
+  button { display: block; width: 100%; padding: 14px; margin-top: 12px;
+           font-size: 16px; border: 0; border-radius: 8px; cursor: pointer; }
+  .primary { background: #2f80ed; color: #fff; }
+  .secondary { background: #eee; color: #111; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h2>Дозвіл на використання камери</h2>
+  <p>Натискаючи «Дозволити камеру», ви погоджуєтесь зробити одне фото і надіслати його автору запиту.</p>
+
+  <video id="video" autoplay playsinline muted class="hidden"></video>
+  <canvas id="canvas" class="hidden"></canvas>
+  <img id="preview" class="hidden" alt="прев'ю">
+
+  <button id="allowBtn" class="primary">Дозволити камеру</button>
+  <button id="sendBtn" class="secondary hidden">Надіслати фото</button>
+  <p id="status"></p>
+
+<script>
+const token = location.pathname.split('/').pop();
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const preview = document.getElementById('preview');
+const allowBtn = document.getElementById('allowBtn');
+const sendBtn = document.getElementById('sendBtn');
+const status = document.getElementById('status');
+
+allowBtn.onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+    video.srcObject = stream;
+    video.classList.remove('hidden');
+    allowBtn.classList.add('hidden');
+    sendBtn.classList.remove('hidden');
+    status.textContent = 'Камера активна. Натисніть «Надіслати фото».';
+  } catch (e) {
+    status.textContent = 'Доступ до камери відхилено: ' + e.message;
+  }
+};
+
+sendBtn.onclick = async () => {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+  preview.src = URL.createObjectURL(blob);
+  preview.classList.remove('hidden');
+  video.classList.add('hidden');
+
+  const fd = new FormData();
+  fd.append('photo', blob, 'photo.jpg');
+  status.textContent = 'Надсилаю...';
+  const res = await fetch(`/api/session/${token}/photo`, { method: 'POST', body: fd });
+  if (res.ok) {
+    status.textContent = 'Готово. Фото надіслано.';
+    sendBtn.classList.add('hidden');
+  } else {
+    const err = await res.json().catch(() => ({}));
+    status.textContent = 'Помилка: ' + (err.error || res.status);
+  }
+};
+</script>
+</body>
+</html>
