@@ -32,8 +32,10 @@ async def on_url(msg: Message):
     )
 
 async def index(_: web.Request):
-    return web.FileResponse("static/index.html")
-
+    with open("static/index.html", "r", encoding="utf-8") as f:
+        html = f.read()
+    return web.Response(text=html, content_type="text/html")
+    
 async def get_session_info(req: web.Request):
     token = req.match_info["token"]
     row = await get_session(token)
